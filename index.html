@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>French Guide Quiz AI</title>
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    margin: 0;
+    color: white;
+}
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+}
+h1 { text-align: center; }
+.card {
+    background: rgba(255,255,255,0.12);
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+input, button {
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+}
+input { width: 40%; }
+button {
+    background: #00c6ff;
+    color: black;
+    cursor: pointer;
+}
+button:hover { opacity: 0.8; }
+.quiz-box {
+    font-size: 22px;
+    margin: 15px 0;
+}
+.correct { color: #4CAF50; }
+.wrong { color: #FF5252; }
+.score {
+    font-size: 18px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>🇫🇷 French Guide Quiz AI</h1>
+
+<div class="card">
+<h3>➕ Tambah Kosakata</h3>
+<input id="fr" placeholder="Bahasa Prancis">
+<input id="id" placeholder="Artinya">
+<button onclick="addWord()">Tambah</button>
+</div>
+
+<div class="card">
+<h3>📂 Upload Kosakata (CSV / TXT)</h3>
+<input type="file" onchange="uploadFile(this)">
+</div>
+
+<div class="card">
+<h3>🎧 Latihan Pengucapan</h3>
+<div id="speakWord">Klik "Latihan"</div><br>
+<button onclick="startPronunciation()">Latihan</button>
+<div id="speechResult"></div>
+</div>
+
+<div class="card">
+<h3>🧠 Quiz AI</h3>
+<div class="quiz-box" id="question"></div>
+<input id="answer" placeholder="Jawaban kamu">
+<button onclick="checkAnswer()">Jawab</button>
+<div id="feedback"></div>
+<div class="score" id="score"></div>
+</div>
+</div>
+
+<script>
+let vocab = JSON.parse(localStorage.getItem("vocab")) || [];
+let score = 0;
+let current = {};
+
+function save() {
+    localStorage.setItem("vocab", JSON.stringify(vocab));
+}
+
+function addWord() {
+    let fr = document.getElementById("fr").value;
+    let id = document.getElementById("id").value;
+    if (!fr || !id) return alert("Lengkapi kosakata");
+    vocab.push({fr, id});
+    save();
+    alert("Kosakata ditambahkan");
+}
+
+function uploadFile(input) {
+    let file = input.files[0];
+    let reader = new FileReader();
+    reader.onload = () => {
+        reader.result.split(/\n/).forEach(line => {
+            let parts = line.includes(",") ? line.split(",") : line.split("=");
+            if (parts.length === 2) {
+                vocab.push({fr: parts[0].trim(), id: parts[1].trim()});
+            }
+        });
+        save();
+        alert("Upload berhasil");
+    };
+    reader.readAsText(file);
+}
+
+function generateQuiz() {
+    if (vocab.length === 0) return;
+    current = vocab[Math.floor(Math.random() * vocab.length)];
+    document.getElementById("question").innerText =
+        `Apa arti dari "${current.fr}"?`;
+    document.getElementById("answer").value = "";
+}
+
+function checkAnswer() {
+    let ans = document.getElementById("answer").value.toLowerCase();
+    let fb = document.getElementById("feedback");
+    if (ans === current.id.toLowerCase()) {
+        score++;
+        fb.innerHTML = "<span class='correct'>✔ Benar</span>";
+    } else {
+        fb.innerHTML = `<span class='wrong'>✖ Salah</span> (Jawaban: ${current.id})`;
+    }
+    document.getElementById("score").innerText = "Skor: " + score;
+    generateQuiz();
+}
+
+function startPronunciation() {
+    if (vocab.length === 0) return alert("Kosakata kosong");
+    let word = vocab[Math.floor(Math.random() * vocab.length)].fr;
+    document.getElementById("speakWord").innerText = word;
+
+    let utter = new SpeechSynthesisUtterance(word);
+    utter.lang = "fr-FR";
+    speechSynthesis.speak(utter);
+
+    utter.onend = () => {
+        let recog = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recog.lang = "fr-FR";
+        recog.start();
+        recog.onresult = e => {
+            let said = e.results[0][0].transcript;
+            document.getElementById("speechResult").innerText =
+                said === word ? "✔ Pengucapan Benar" : "✖ Kurang Tepat: " + said;
+        };
+    };
+}
+
+generateQuiz();
+</script>
+</body>
+</html>
